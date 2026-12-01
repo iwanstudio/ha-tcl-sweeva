@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -124,7 +124,11 @@ class SweevaCoordinator(DataUpdateCoordinator[SweevaSnapshot]):
         try:
             await self.cloud.async_set(self.robot.device_id, desired)
         except TclAuthError as err:
-            raise ConfigEntryAuthFailed("TCL credentials were rejected") from err
+            # Reauth only starts automatically from setup/refresh paths.
+            self.config_entry.async_start_reauth(self.hass)
+            raise HomeAssistantError("TCL credentials were rejected") from err
+        except TclApiError as err:
+            raise HomeAssistantError(f"Command failed: {err}") from err
         if self._refresh_cancel is not None:
             self._refresh_cancel()
         self._refresh_cancel = async_call_later(

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -175,6 +175,29 @@ async def test_command_sends_and_refreshes_after_2s(hass: HomeAssistant, cloud) 
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
     await hass.async_block_till_done()
     assert cloud.async_get_shadow.await_count == calls + 1
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_command_api_error_becomes_ha_error(hass: HomeAssistant, cloud) -> None:
+    entry = await _setup(hass)
+    coord = entry.runtime_data.coordinators[DEV]
+    cloud.async_set.side_effect = TclApiError("down")
+    with pytest.raises(HomeAssistantError):
+        await coord.async_command({"cleaningMode": 0})
+    assert not hass.config_entries.flow.async_progress()
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_command_auth_error_starts_reauth(hass: HomeAssistant, cloud) -> None:
+    entry = await _setup(hass)
+    coord = entry.runtime_data.coordinators[DEV]
+    cloud.async_set.side_effect = TclAuthError("no")
+    with pytest.raises(HomeAssistantError):
+        await coord.async_command({"cleaningMode": 0})
+    await hass.async_block_till_done()
+    assert any(
+        f["context"]["source"] == "reauth" for f in hass.config_entries.flow.async_progress()
+    )
     await hass.config_entries.async_unload(entry.entry_id)
 
 
