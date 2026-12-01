@@ -4,12 +4,17 @@
       "user": {
         "title": "Konto TCL Home",
         "description": "Zaloguj się kontem używanym w aplikacji TCL Home.",
-        "data": { "username": "E-mail", "password": "Hasło" }
+        "data": {
+          "username": "E-mail",
+          "password": "Hasło"
+        }
       },
       "reauth_confirm": {
         "title": "Ponowne uwierzytelnienie",
         "description": "Hasło dla {username} zostało odrzucone. Podaj aktualne hasło.",
-        "data": { "password": "Hasło" }
+        "data": {
+          "password": "Hasło"
+        }
       }
     },
     "error": {
@@ -26,7 +31,48 @@
     "step": {
       "init": {
         "title": "Opcje",
-        "data": { "scan_interval": "Interwał odświeżania (sekundy, minimum 15)" }
+        "data": {
+          "scan_interval": "Interwał odświeżania (sekundy, minimum 15)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "suction": {
+        "name": "Moc ssania",
+        "state": {
+          "quiet": "Cichy",
+          "standard": "Standardowy",
+          "strong": "Mocny"
+        }
+      },
+      "cleaning_mode": {
+        "name": "Tryb sprzątania",
+        "state": {
+          "auto": "Automatyczny",
+          "spot": "Punktowy",
+          "edge": "Przy krawędziach"
+        }
+      }
+    },
+    "switch": {
+      "button_light": {
+        "name": "Podświetlenie przycisków"
+      }
+    },
+    "button": {
+      "locate": {
+        "name": "Zlokalizuj"
+      },
+      "reset_main_brush": {
+        "name": "Zeruj szczotkę główną"
+      },
+      "reset_side_brush": {
+        "name": "Zeruj szczotkę boczną"
+      },
+      "reset_filter": {
+        "name": "Zeruj filtr"
       }
     }
   }

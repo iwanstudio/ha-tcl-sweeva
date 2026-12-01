@@ -15,7 +15,12 @@ from .coordinator import SweevaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = []  # platforms are added in later tasks
+PLATFORMS: list[Platform] = [
+    Platform.VACUUM,
+    Platform.SELECT,
+    Platform.SWITCH,
+    Platform.BUTTON,
+]  # sensor and binary_sensor are added later
 
 
 @dataclass

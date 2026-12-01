@@ -4,12 +4,17 @@
       "user": {
         "title": "TCL Home account",
         "description": "Sign in with the account used in the TCL Home app.",
-        "data": { "username": "E-mail", "password": "Password" }
+        "data": {
+          "username": "E-mail",
+          "password": "Password"
+        }
       },
       "reauth_confirm": {
         "title": "Re-authenticate",
         "description": "The password for {username} was rejected. Enter the current password.",
-        "data": { "password": "Password" }
+        "data": {
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -26,7 +31,48 @@
     "step": {
       "init": {
         "title": "Options",
-        "data": { "scan_interval": "Update interval (seconds, minimum 15)" }
+        "data": {
+          "scan_interval": "Update interval (seconds, minimum 15)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "suction": {
+        "name": "Suction",
+        "state": {
+          "quiet": "Quiet",
+          "standard": "Standard",
+          "strong": "Strong"
+        }
+      },
+      "cleaning_mode": {
+        "name": "Cleaning mode",
+        "state": {
+          "auto": "Auto",
+          "spot": "Spot",
+          "edge": "Edge"
+        }
+      }
+    },
+    "switch": {
+      "button_light": {
+        "name": "Button light"
+      }
+    },
+    "button": {
+      "locate": {
+        "name": "Locate"
+      },
+      "reset_main_brush": {
+        "name": "Reset main brush"
+      },
+      "reset_side_brush": {
+        "name": "Reset side brush"
+      },
+      "reset_filter": {
+        "name": "Reset filter"
       }
     }
   }
