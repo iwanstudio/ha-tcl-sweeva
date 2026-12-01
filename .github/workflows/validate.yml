@@ -21,3 +21,5 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+          # TODO: remove once brand assets are submitted (see README "Publishing checklist")
+          ignore: brands
