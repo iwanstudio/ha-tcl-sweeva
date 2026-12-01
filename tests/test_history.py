@@ -222,3 +222,20 @@ def test_reset_before_first_seed_preserved(run_log):
     assert t.remaining_hours("main") == pytest.approx(300.0)
     t2 = HistoryTracker.from_dict(t.to_dict())
     assert t2.remaining_hours("main") == pytest.approx(300.0)
+
+
+def test_start_match_window_scales_with_scan_interval(run_log):
+    def build():
+        t = HistoryTracker()
+        t.on_run_log(run_log)
+        t.on_state(DOCKED, CLEANING, 1796160000)
+        newer = copy.deepcopy(run_log)
+        newer["logs"].insert(0, {"startTime": 1796160000 + 150, "durationTime": 5, "id": "w"})
+        return t, newer
+
+    t, newer = build()
+    t.on_run_log(newer)  # default window 120 s: 150 s apart is unmatched
+    assert t.last["mode"] is None
+    t, newer = build()
+    t.on_run_log(newer, scan_interval=120)  # window 180 s
+    assert t.last["mode"] is not None

@@ -6,7 +6,8 @@ from typing import Any
 from .const import CONSUMABLE_LIFETIME_H
 from .models import RobotState
 
-_START_MATCH_WINDOW_S = 120
+_START_MATCH_MIN_WINDOW_S = 120
+_DEFAULT_SCAN_INTERVAL_S = 30
 _MAX_SEEN_IDS = 200
 _ACTIVE = ("cleaning", "returning")
 _ENDED = ("docked", "paused", "idle")
@@ -83,8 +84,12 @@ class HistoryTracker:
             self._pending_start = {"ts": now, "mode": cur.cleaning_mode, "suction": cur.suction}
         return prev_act in _ACTIVE and cur_act in _ENDED
 
-    def on_run_log(self, data: dict) -> None:
-        """Ingest the run-log payload (newest entry first)."""
+    def on_run_log(self, data: dict, scan_interval: int = _DEFAULT_SCAN_INTERVAL_S) -> None:
+        """Ingest the run-log payload (newest entry first).
+
+        scan_interval (seconds) widens the window for matching a logged start to the
+        state change we saw, since that change is only noticed once per poll.
+        """
         logs = data.get("logs") or []
         if not self._seeded and data.get("totalTime") is not None:
             # Seed from the cloud total; keep explicitly-set baselines' remaining hours.
@@ -116,7 +121,7 @@ class HistoryTracker:
             if (
                 pending is not None
                 and start is not None
-                and abs(pending["ts"] - start) <= _START_MATCH_WINDOW_S
+                and abs(pending["ts"] - start) <= max(_START_MATCH_MIN_WINDOW_S, scan_interval + 60)
             ):
                 mode, suction = pending.get("mode"), pending.get("suction")
                 self._pending_start = None

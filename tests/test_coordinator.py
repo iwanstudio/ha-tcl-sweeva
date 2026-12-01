@@ -11,7 +11,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.tcl_sweeva.api import TclApiError, TclAuthError
+from custom_components.tcl_sweeva.api import TclApiError, TclAuthError, TclSessionError
 from custom_components.tcl_sweeva.const import DOMAIN
 from custom_components.tcl_sweeva.entity import SweevaEntity
 from custom_components.tcl_sweeva.models import RobotInfo
@@ -165,16 +165,53 @@ async def test_history_saved_and_restored(hass: HomeAssistant, cloud, hass_stora
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_command_sends_and_refreshes_after_2s(hass: HomeAssistant, cloud) -> None:
+async def test_command_refreshes_at_3s_and_8s(hass: HomeAssistant, cloud) -> None:
     entry = await _setup(hass)
     coord = entry.runtime_data.coordinators[DEV]
     calls = cloud.async_get_shadow.await_count
+    now = dt_util.utcnow()
     await coord.async_command({"cleaningMode": 0})
     cloud.async_set.assert_awaited_once_with(DEV, {"cleaningMode": 0})
     assert cloud.async_get_shadow.await_count == calls
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
+    async_fire_time_changed(hass, now + timedelta(seconds=2))
+    await hass.async_block_till_done()
+    assert cloud.async_get_shadow.await_count == calls  # too early: robot not reported yet
+    async_fire_time_changed(hass, now + timedelta(seconds=4))
     await hass.async_block_till_done()
     assert cloud.async_get_shadow.await_count == calls + 1
+    async_fire_time_changed(hass, now + timedelta(seconds=9))
+    await hass.async_block_till_done()
+    assert cloud.async_get_shadow.await_count == calls + 2
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_new_command_replaces_pending_refreshes(hass: HomeAssistant, cloud) -> None:
+    entry = await _setup(hass)
+    coord = entry.runtime_data.coordinators[DEV]
+    await coord.async_command({"cleaningMode": 0})
+    first = list(coord._refresh_cancels)
+    assert len(first) == 2
+    await coord.async_command({"cleaningMode": 4})
+    assert len(coord._refresh_cancels) == 2
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert coord._refresh_cancels == []
+
+
+async def test_session_rejected_sets_retry_after(hass: HomeAssistant, cloud) -> None:
+    entry = await _setup(hass)
+    coord = entry.runtime_data.coordinators[DEV]
+    cloud.async_get_shadow.side_effect = TclSessionError("rejected")
+    with pytest.raises(UpdateFailed) as exc:
+        await coord._async_update_data()
+    assert exc.value.retry_after == 300
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_coordinator_name_has_no_device_id(hass: HomeAssistant, cloud) -> None:
+    entry = await _setup(hass)
+    coord = entry.runtime_data.coordinators[DEV]
+    assert DEV not in coord.name
+    assert coord.name == f"{DOMAIN} {coord.robot.name}"
     await hass.config_entries.async_unload(entry.entry_id)
 
 

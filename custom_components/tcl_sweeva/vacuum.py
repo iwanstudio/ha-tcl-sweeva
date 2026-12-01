@@ -7,6 +7,7 @@ from homeassistant.components.vacuum import (
     VacuumEntityFeature,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import SweevaConfigEntry
@@ -82,6 +83,10 @@ class SweevaVacuum(SweevaEntity, StateVacuumEntity):
         await self.coordinator.async_command({"cleaningMode": int(CleaningMode.SPOT)})
 
     async def async_set_fan_speed(self, fan_speed: str, **kwargs) -> None:
+        if fan_speed not in FAN_SPEEDS:
+            raise ServiceValidationError(
+                f"Unknown fan speed {fan_speed!r}; use one of {', '.join(FAN_SPEEDS)}"
+            )
         await self.coordinator.async_command(
             {"suctionStrength": FAN_SPEEDS.index(fan_speed)}
         )

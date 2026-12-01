@@ -9,8 +9,10 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.httpx_client import get_async_client
+from homeassistant.helpers.storage import Store
 
 from .api import TclApiError, TclAuthError, TclCloud
+from .const import DOMAIN
 from .coordinator import SweevaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,6 +65,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: SweevaConfigEntry) -> bo
     for coordinator in coordinators.values():
         await coordinator.async_config_entry_first_refresh()
 
+    # Remember the device ids so async_remove_entry can delete their history stores.
+    await Store(hass, 1, f"{DOMAIN}.devices.{entry.entry_id}").async_save(
+        {"device_ids": list(coordinators)}
+    )
+
     entry.runtime_data = SweevaData(cloud=cloud, coordinators=coordinators, errors=errors)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -75,3 +82,12 @@ async def _async_options_updated(hass: HomeAssistant, entry: SweevaConfigEntry) 
 
 async def async_unload_entry(hass: HomeAssistant, entry: SweevaConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: SweevaConfigEntry) -> None:
+    """Delete the per-device history stores when the entry is removed."""
+    devices = Store(hass, 1, f"{DOMAIN}.devices.{entry.entry_id}")
+    data = await devices.async_load() or {}
+    for device_id in data.get("device_ids", []):
+        await Store(hass, 1, f"{DOMAIN}.history.{device_id}").async_remove()
+    await devices.async_remove()

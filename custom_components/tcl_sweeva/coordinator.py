@@ -13,7 +13,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import TclApiError, TclAuthError, TclCloud
+from .api import TclApiError, TclAuthError, TclCloud, TclSessionError
 from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
 from .history import HistoryTracker
 from .models import RobotInfo, RobotState
@@ -22,7 +22,8 @@ _LOGGER = logging.getLogger(__name__)
 
 THINGS_INTERVAL = 600  # seconds between get_things refreshes
 RUN_LOG_INTERVAL = 3600  # seconds between periodic run-log fetches
-COMMAND_REFRESH_DELAY = 2  # seconds
+COMMAND_REFRESH_DELAYS = (3, 8)  # seconds after a command (robot reports after ~3 s)
+SESSION_RETRY_AFTER = 300  # seconds
 
 
 @dataclass
@@ -50,7 +51,7 @@ class SweevaCoordinator(DataUpdateCoordinator[SweevaSnapshot]):
             hass,
             _LOGGER,
             config_entry=entry,
-            name=f"{DOMAIN} {robot.device_id}",
+            name=f"{DOMAIN} {robot.name}",
             update_interval=timedelta(
                 seconds=entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
             ),
@@ -63,7 +64,7 @@ class SweevaCoordinator(DataUpdateCoordinator[SweevaSnapshot]):
         self._state: RobotState | None = None
         self._last_things = time.time()  # robot info was just fetched at setup
         self._last_run_log: float | None = None
-        self._refresh_cancel: CALLBACK_TYPE | None = None
+        self._refresh_cancels: list[CALLBACK_TYPE] = []
 
     async def _async_setup(self) -> None:
         stored = await self._store.async_load()
@@ -85,11 +86,14 @@ class SweevaCoordinator(DataUpdateCoordinator[SweevaSnapshot]):
         else:
             self.robot = found
 
+    def _scan_interval_s(self) -> int:
+        return int(self.update_interval.total_seconds()) if self.update_interval else 30
+
     async def _async_fetch_run_log(self, now: float) -> None:
         data = await self.cloud.async_get_run_log(
             self.robot.device_id, self.robot.product_key
         )
-        self.history.on_run_log(data)
+        self.history.on_run_log(data, self._scan_interval_s())
         self._last_run_log = now
 
     async def _async_update_data(self) -> SweevaSnapshot:
@@ -113,6 +117,10 @@ class SweevaCoordinator(DataUpdateCoordinator[SweevaSnapshot]):
             await self._async_save_if_changed()
         except TclAuthError as err:
             raise ConfigEntryAuthFailed("TCL credentials were rejected") from err
+        except TclSessionError as err:
+            raise UpdateFailed(
+                f"TCL cloud rejected the session: {err}", retry_after=SESSION_RETRY_AFTER
+            ) from err
         except TclApiError as err:
             raise UpdateFailed(f"TCL cloud error: {err}") from err
 
@@ -129,16 +137,22 @@ class SweevaCoordinator(DataUpdateCoordinator[SweevaSnapshot]):
             raise HomeAssistantError("TCL credentials were rejected") from err
         except TclApiError as err:
             raise HomeAssistantError(f"Command failed: {err}") from err
-        if self._refresh_cancel is not None:
-            self._refresh_cancel()
-        self._refresh_cancel = async_call_later(
-            self.hass, COMMAND_REFRESH_DELAY, self._async_delayed_refresh
-        )
+        self._cancel_pending_refreshes()
+        self._refresh_cancels = [
+            async_call_later(self.hass, delay, self._async_delayed_refresh)
+            for delay in COMMAND_REFRESH_DELAYS
+        ]
+
+    @callback
+    def _cancel_pending_refreshes(self) -> None:
+        for cancel in self._refresh_cancels:
+            cancel()
+        self._refresh_cancels = []
 
     @callback
     def _async_delayed_refresh(self, _now: datetime) -> None:
-        self._refresh_cancel = None
-        self.hass.async_create_task(self.async_request_refresh())
+        # async_refresh, not async_request_refresh: the debouncer would swallow the 8 s one
+        self.hass.async_create_task(self.async_refresh())
 
     async def async_reset_consumable(self, part: str) -> None:
         self.history.reset(part)
@@ -150,7 +164,5 @@ class SweevaCoordinator(DataUpdateCoordinator[SweevaSnapshot]):
         )
 
     async def async_shutdown(self) -> None:
-        if self._refresh_cancel is not None:
-            self._refresh_cancel()
-            self._refresh_cancel = None
+        self._cancel_pending_refreshes()
         await super().async_shutdown()

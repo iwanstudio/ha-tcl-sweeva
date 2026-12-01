@@ -2,6 +2,7 @@
 import pytest
 from homeassistant.components.vacuum import DOMAIN as VACUUM_DOMAIN
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -81,3 +82,16 @@ async def test_activity_mapping(
     cloud.async_get_shadow.return_value = shadow
     await _setup(hass)
     assert hass.states.get(_entity_id(hass, VACUUM_DOMAIN, "vacuum")).state == expected
+
+
+async def test_unknown_fan_speed_is_validation_error(hass: HomeAssistant, cloud) -> None:
+    await _setup(hass)
+    entity_id = _entity_id(hass, VACUUM_DOMAIN, "vacuum")
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            VACUUM_DOMAIN,
+            "set_fan_speed",
+            {"entity_id": entity_id, "fan_speed": "turbo"},
+            blocking=True,
+        )
+    cloud.async_set.assert_not_awaited()
