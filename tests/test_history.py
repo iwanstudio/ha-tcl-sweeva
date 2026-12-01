@@ -239,3 +239,73 @@ def test_start_match_window_scales_with_scan_interval(run_log):
     t, newer = build()
     t.on_run_log(newer, scan_interval=120)  # window 180 s
     assert t.last["mode"] is not None
+
+
+def _seg(start, dur, id_):
+    return {"startTime": start, "durationTime": dur, "id": id_}
+
+
+def _pause_split_tracker(run_log):
+    t = HistoryTracker()
+    t.on_run_log(run_log)
+    T = 1796160000
+    t.on_state(DOCKED, CLEANING_0_1, T)
+    return t, T
+
+
+CLEANING_0_1 = _state(mode=0, suction=1)
+
+
+def test_pause_split_merged_incremental(run_log):
+    t, T = _pause_split_tracker(run_log)
+    a, b = _seg(T + 2, 25, "A"), _seg(T + 41, 46, "B")
+    p1 = copy.deepcopy(run_log)
+    p1["logs"].insert(0, a)
+    t.on_run_log(p1)
+    p2 = copy.deepcopy(p1)
+    p2["logs"].insert(0, b)
+    t.on_run_log(p2)
+    assert t.last["start"] == T + 2
+    assert t.last["duration_s"] == 71
+    assert t.last["mode"] == 0
+    assert t.last["suction"] == 1
+    assert t.last["ids"] == ["A", "B"]
+
+
+def test_pause_split_merged_batch(run_log):
+    t, T = _pause_split_tracker(run_log)
+    p = copy.deepcopy(run_log)
+    p["logs"].insert(0, _seg(T + 2, 25, "A"))
+    p["logs"].insert(0, _seg(T + 41, 46, "B"))
+    t.on_run_log(p)
+    assert t.last["start"] == T + 2
+    assert t.last["duration_s"] == 71
+    assert t.last["mode"] == 0
+    assert t.last["suction"] == 1
+
+
+def test_gap_over_300s_starts_new_session(run_log):
+    t = HistoryTracker()
+    t.on_run_log(run_log)
+    T = 1796160000
+    p = copy.deepcopy(run_log)
+    p["logs"].insert(0, _seg(T, 25, "A"))
+    p["logs"].insert(0, _seg(T + 25 + 301, 46, "B"))
+    t.on_run_log(p)
+    assert t.last["start"] == T + 326
+    assert t.last["duration_s"] == 46
+    assert t.last["mode"] is None
+
+
+def test_old_last_dict_without_ids_loads(run_log):
+    t = HistoryTracker()
+    t.on_run_log(run_log)
+    d = t.to_dict()
+    d["last"] = {"start": 1796160000, "duration_s": 100, "mode": 2, "suction": 0}
+    t2 = HistoryTracker.from_dict(d)
+    p = copy.deepcopy(run_log)
+    p["logs"].insert(0, _seg(1796160150, 20, "N"))
+    t2.on_run_log(p)
+    assert t2.last["start"] == 1796160000
+    assert t2.last["duration_s"] == 120
+    assert t2.last["mode"] == 2

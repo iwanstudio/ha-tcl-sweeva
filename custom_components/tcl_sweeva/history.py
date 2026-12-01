@@ -9,6 +9,7 @@ from .models import RobotState
 _START_MATCH_MIN_WINDOW_S = 120
 _DEFAULT_SCAN_INTERVAL_S = 30
 _MAX_SEEN_IDS = 200
+MERGE_GAP_S = 300
 _ACTIVE = ("cleaning", "returning")
 _ENDED = ("docked", "paused", "idle")
 # brushStatus key -> consumable part
@@ -49,7 +50,16 @@ class HistoryTracker:
             return tracker
         tracker._total_seconds = int(d.get("total_seconds", 0))
         tracker._times = d.get("times")
-        tracker._last = d.get("last")
+        last = d.get("last")
+        if last is not None:
+            last = dict(last)
+            last.setdefault("ids", [])
+            if "end" not in last:
+                start = last.get("start")
+                last["end"] = (
+                    start + int(last.get("duration_s") or 0) if start is not None else None
+                )
+        tracker._last = last
         tracker._seen_ids = list(d.get("seen_ids", []))
         tracker._newest_id = d.get("newest_id")
         tracker._pending_start = d.get("pending_start")
@@ -91,6 +101,7 @@ class HistoryTracker:
         state change we saw, since that change is only noticed once per poll.
         """
         logs = data.get("logs") or []
+        new_logs: list[dict] = []
         if not self._seeded and data.get("totalTime") is not None:
             # Seed from the cloud total; keep explicitly-set baselines' remaining hours.
             new_total = int(data["totalTime"])
@@ -100,6 +111,7 @@ class HistoryTracker:
             self._total_seconds = new_total
             self._seeded = True
             self._seen_ids = [log["id"] for log in reversed(logs) if "id" in log]
+            new_logs = [log for log in reversed(logs) if log.get("id") is not None]
         else:
             for log in reversed(logs):
                 log_id = log.get("id")
@@ -107,30 +119,50 @@ class HistoryTracker:
                     continue
                 self._seen_ids.append(log_id)
                 self._total_seconds += int(log.get("durationTime") or 0)
+                new_logs.append(log)
         del self._seen_ids[:-_MAX_SEEN_IDS]
 
         if data.get("times") is not None:
             self._times = data["times"]
 
-        if logs and logs[0].get("id") is not None and logs[0]["id"] != self._newest_id:
-            newest = logs[0]
-            self._newest_id = newest["id"]
-            start = newest.get("startTime")
-            mode = suction = None
-            pending = self._pending_start
-            if (
-                pending is not None
-                and start is not None
-                and abs(pending["ts"] - start) <= max(_START_MATCH_MIN_WINDOW_S, scan_interval + 60)
-            ):
-                mode, suction = pending.get("mode"), pending.get("suction")
-                self._pending_start = None
-            self._last = {
-                "start": start,
-                "duration_s": newest.get("durationTime"),
-                "mode": mode,
-                "suction": suction,
-            }
+        if logs and logs[0].get("id") is not None:
+            self._newest_id = logs[0]["id"]
+        for log in new_logs:  # oldest -> newest
+            self._add_segment(log, scan_interval)
+
+    def _add_segment(self, log: dict, scan_interval: int) -> None:
+        """Extend the current session with a segment, or start a new session."""
+        start = log.get("startTime")
+        duration = int(log.get("durationTime") or 0)
+        end = start + duration if start is not None else None
+        last = self._last
+        if (
+            last is not None
+            and start is not None
+            and last.get("end") is not None
+            and start <= last["end"] + MERGE_GAP_S
+        ):
+            last["duration_s"] = int(last.get("duration_s") or 0) + duration
+            last["ids"] = [*last.get("ids", []), log["id"]]
+            last["end"] = end
+            return
+        mode = suction = None
+        pending = self._pending_start
+        if (
+            pending is not None
+            and start is not None
+            and abs(pending["ts"] - start) <= max(_START_MATCH_MIN_WINDOW_S, scan_interval + 60)
+        ):
+            mode, suction = pending.get("mode"), pending.get("suction")
+            self._pending_start = None
+        self._last = {
+            "start": start,
+            "duration_s": log.get("durationTime"),
+            "mode": mode,
+            "suction": suction,
+            "ids": [log["id"]],
+            "end": end,
+        }
 
     def remaining_hours(self, part: str) -> float:
         used_h = (self._total_seconds - self._baseline[part]) / 3600
