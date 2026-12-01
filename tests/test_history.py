@@ -309,3 +309,19 @@ def test_old_last_dict_without_ids_loads(run_log):
     assert t2.last["start"] == 1796160000
     assert t2.last["duration_s"] == 120
     assert t2.last["mode"] == 2
+
+
+def test_older_unseen_segment_does_not_modify_last(run_log):
+    t = HistoryTracker()
+    t.on_run_log(run_log)
+    T = 1796160000
+    p = copy.deepcopy(run_log)
+    p["logs"].insert(0, _seg(T, 60, "A"))
+    t.on_run_log(p)
+    before = copy.deepcopy(t.last)
+    total = t.total_seconds
+    p2 = copy.deepcopy(p)
+    p2["logs"].append(_seg(T - 1000, 30, "OLD"))
+    t.on_run_log(p2)
+    assert t.last == before
+    assert t.total_seconds == total + 30

@@ -139,12 +139,19 @@ class HistoryTracker:
         if (
             last is not None
             and start is not None
+            and last.get("start") is not None
+            and start < last["start"]
+        ):
+            return  # older than the current session: counts in totals only
+        if (
+            last is not None
+            and start is not None
             and last.get("end") is not None
             and start <= last["end"] + MERGE_GAP_S
         ):
             last["duration_s"] = int(last.get("duration_s") or 0) + duration
             last["ids"] = [*last.get("ids", []), log["id"]]
-            last["end"] = end
+            last["end"] = max(end, last["end"])
             return
         mode = suction = None
         pending = self._pending_start
