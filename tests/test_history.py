@@ -182,3 +182,43 @@ def test_roundtrip_dict(run_log):
     t2.on_run_log(newer)  # pending start survives
     assert t2.last["mode"] == 2
     assert t2.last["suction"] == 0
+
+
+def test_brush_before_first_seed_preserved(run_log):
+    t = HistoryTracker()
+    t.on_brush_status({"main": 250, "side": 180}, ts=100)
+    t.on_run_log(run_log)
+    assert t.total_seconds == 3696
+    assert t.remaining_hours("main") == pytest.approx(250)
+    assert t.remaining_hours("side") == pytest.approx(180)
+    # untouched part counts the whole cloud total as wear
+    assert t.remaining_hours("filter") == pytest.approx(150 - 3696 / 3600)
+
+
+def test_empty_first_payload_seeds_once():
+    t = HistoryTracker()
+    t.on_run_log({"times": 0, "totalTime": 100, "logs": []})
+    assert t.total_seconds == 100
+    t.on_run_log(
+        {
+            "times": 2,
+            "totalTime": 3696,
+            "logs": [
+                {"startTime": 2, "durationTime": 40, "id": "b"},
+                {"startTime": 1, "durationTime": 60, "id": "a"},
+            ],
+        }
+    )
+    assert t.total_seconds == 200
+    t2 = HistoryTracker.from_dict(t.to_dict())
+    t2.on_run_log({"times": 2, "totalTime": 9999, "logs": []})
+    assert t2.total_seconds == 200
+
+
+def test_reset_before_first_seed_preserved(run_log):
+    t = HistoryTracker()
+    t.reset("main")
+    t.on_run_log(run_log)
+    assert t.remaining_hours("main") == pytest.approx(300.0)
+    t2 = HistoryTracker.from_dict(t.to_dict())
+    assert t2.remaining_hours("main") == pytest.approx(300.0)

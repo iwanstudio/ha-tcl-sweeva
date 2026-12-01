@@ -26,6 +26,8 @@ class HistoryTracker:
         self._pending_start: dict | None = None
         self._baseline: dict[str, float] = {part: 0 for part in CONSUMABLE_LIFETIME_H}
         self._brush_ts_seen: int | None = None
+        self._seeded = False
+        self._explicit: set[str] = set()
 
     @property
     def last(self) -> dict | None:
@@ -52,6 +54,10 @@ class HistoryTracker:
         tracker._pending_start = d.get("pending_start")
         tracker._baseline.update(d.get("baseline") or {})
         tracker._brush_ts_seen = d.get("brush_ts_seen")
+        tracker._seeded = bool(
+            d.get("seeded", tracker._newest_id is not None or tracker._seen_ids)
+        )
+        tracker._explicit = set(d.get("explicit") or [])
         return tracker
 
     def to_dict(self) -> dict[str, Any]:
@@ -64,6 +70,8 @@ class HistoryTracker:
             "pending_start": self._pending_start,
             "baseline": dict(self._baseline),
             "brush_ts_seen": self._brush_ts_seen,
+            "seeded": self._seeded,
+            "explicit": sorted(self._explicit),
         }
 
     def on_state(self, prev: RobotState | None, cur: RobotState, now: int) -> bool:
@@ -78,9 +86,14 @@ class HistoryTracker:
     def on_run_log(self, data: dict) -> None:
         """Ingest the run-log payload (newest entry first)."""
         logs = data.get("logs") or []
-        first_ever = self._newest_id is None and not self._seen_ids
-        if first_ever and data.get("totalTime") is not None:
-            self._total_seconds = int(data["totalTime"])
+        if not self._seeded and data.get("totalTime") is not None:
+            # Seed from the cloud total; keep explicitly-set baselines' remaining hours.
+            new_total = int(data["totalTime"])
+            delta = new_total - self._total_seconds
+            for part in self._explicit:
+                self._baseline[part] += delta
+            self._total_seconds = new_total
+            self._seeded = True
             self._seen_ids = [log["id"] for log in reversed(logs) if "id" in log]
         else:
             for log in reversed(logs):
@@ -120,6 +133,7 @@ class HistoryTracker:
 
     def reset(self, part: str) -> None:
         self._baseline[part] = self._total_seconds
+        self._explicit.add(part)
 
     def on_brush_status(self, brush: dict | None, ts: int | None) -> None:
         """Adopt the robot's own consumable counters when they are newer."""
@@ -133,4 +147,5 @@ class HistoryTracker:
                 self._baseline[part] = (
                     self._total_seconds - (CONSUMABLE_LIFETIME_H[part] - value) * 3600
                 )
+                self._explicit.add(part)
         self._brush_ts_seen = ts
