@@ -74,6 +74,59 @@
       "reset_filter": {
         "name": "Reset filter"
       }
+    },
+    "sensor": {
+      "last_clean_start": {
+        "name": "Last clean start"
+      },
+      "last_clean_duration": {
+        "name": "Last clean duration"
+      },
+      "last_clean_mode": {
+        "name": "Last clean mode",
+        "state": {
+          "auto": "Auto",
+          "spot": "Spot",
+          "edge": "Edge",
+          "unknown": "Unknown"
+        }
+      },
+      "last_clean_suction": {
+        "name": "Last clean suction",
+        "state": {
+          "quiet": "Quiet",
+          "standard": "Standard",
+          "strong": "Strong",
+          "unknown": "Unknown"
+        }
+      },
+      "clean_count": {
+        "name": "Clean count"
+      },
+      "total_clean_time": {
+        "name": "Total clean time"
+      },
+      "main_brush_left": {
+        "name": "Main brush remaining"
+      },
+      "side_brush_left": {
+        "name": "Side brush remaining"
+      },
+      "filter_left": {
+        "name": "Filter remaining"
+      },
+      "error": {
+        "name": "Error"
+      },
+      "warning": {
+        "name": "Warning"
+      },
+      "odograph_left": {
+        "name": "Left wheel odometer"
+      },
+      "odograph_right": {
+        "name": "Right wheel odometer"
+      }
     }
   }
 }

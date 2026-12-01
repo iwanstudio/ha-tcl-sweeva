@@ -74,6 +74,59 @@
       "reset_filter": {
         "name": "Zeruj filtr"
       }
+    },
+    "sensor": {
+      "last_clean_start": {
+        "name": "Początek ostatniego sprzątania"
+      },
+      "last_clean_duration": {
+        "name": "Czas ostatniego sprzątania"
+      },
+      "last_clean_mode": {
+        "name": "Tryb ostatniego sprzątania",
+        "state": {
+          "auto": "Automatyczny",
+          "spot": "Punktowy",
+          "edge": "Przy krawędziach",
+          "unknown": "Nieznany"
+        }
+      },
+      "last_clean_suction": {
+        "name": "Moc ssania ostatniego sprzątania",
+        "state": {
+          "quiet": "Cichy",
+          "standard": "Standardowy",
+          "strong": "Mocny",
+          "unknown": "Nieznany"
+        }
+      },
+      "clean_count": {
+        "name": "Liczba sprzątań"
+      },
+      "total_clean_time": {
+        "name": "Łączny czas sprzątania"
+      },
+      "main_brush_left": {
+        "name": "Szczotka główna – pozostało"
+      },
+      "side_brush_left": {
+        "name": "Szczotka boczna – pozostało"
+      },
+      "filter_left": {
+        "name": "Filtr – pozostało"
+      },
+      "error": {
+        "name": "Błąd"
+      },
+      "warning": {
+        "name": "Ostrzeżenie"
+      },
+      "odograph_left": {
+        "name": "Drogomierz lewego koła"
+      },
+      "odograph_right": {
+        "name": "Drogomierz prawego koła"
+      }
     }
   }
 }

@@ -20,7 +20,9 @@ PLATFORMS: list[Platform] = [
     Platform.SELECT,
     Platform.SWITCH,
     Platform.BUTTON,
-]  # sensor and binary_sensor are added later
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+]
 
 
 @dataclass
