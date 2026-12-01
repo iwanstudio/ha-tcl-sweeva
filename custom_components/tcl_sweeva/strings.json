@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TCL Home account",
+        "description": "Sign in with the account used in the TCL Home app.",
+        "data": { "username": "E-mail", "password": "Password" }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate",
+        "description": "The password for {username} was rejected. Enter the current password.",
+        "data": { "password": "Password" }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid e-mail or password.",
+      "cannot_connect": "Could not connect to the TCL cloud."
+    },
+    "abort": {
+      "no_devices": "No Sweeva robot vacuums found on this account.",
+      "already_configured": "This account is already configured.",
+      "reauth_successful": "Re-authentication was successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": { "scan_interval": "Update interval (seconds, minimum 15)" }
+      }
+    }
+  }
+}

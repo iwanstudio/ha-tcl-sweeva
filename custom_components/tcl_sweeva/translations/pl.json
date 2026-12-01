@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Konto TCL Home",
+        "description": "Zaloguj się kontem używanym w aplikacji TCL Home.",
+        "data": { "username": "E-mail", "password": "Hasło" }
+      },
+      "reauth_confirm": {
+        "title": "Ponowne uwierzytelnienie",
+        "description": "Hasło dla {username} zostało odrzucone. Podaj aktualne hasło.",
+        "data": { "password": "Hasło" }
+      }
+    },
+    "error": {
+      "invalid_auth": "Nieprawidłowy e-mail lub hasło.",
+      "cannot_connect": "Nie można połączyć się z chmurą TCL."
+    },
+    "abort": {
+      "no_devices": "Na tym koncie nie znaleziono odkurzaczy Sweeva.",
+      "already_configured": "To konto jest już skonfigurowane.",
+      "reauth_successful": "Ponowne uwierzytelnienie zakończone powodzeniem."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje",
+        "data": { "scan_interval": "Interwał odświeżania (sekundy, minimum 15)" }
+      }
+    }
+  }
+}
