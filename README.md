@@ -4,9 +4,9 @@ Unofficial Home Assistant integration for the **TCL Sweeva** robot vacuum, using
 
 ## Features
 
-- Vacuum entity: start, pause, stop, return to dock, spot cleaning, locate, fan speed (quiet / standard / strong).
+- Vacuum entity: start, pause, stop, return to dock, spot cleaning (unverified), locate, fan speed (quiet / standard / strong).
 - Battery, charging and problem status.
-- Cleaning mode and suction selectors, button light switch.
+- Cleaning mode (auto / spot / edge; spot and edge are unverified) and suction selectors, button light switch.
 - Last cleaning details, cleaning counters and totals from the cloud run log.
 - Consumable tracking (main brush, side brush, filter) with reset buttons.
 - Error and warning descriptions from the TCL error dictionary.
@@ -41,7 +41,7 @@ The update interval can be changed in the integration options (default 30 s, min
 
 | Platform | Entity | Notes |
 | --- | --- | --- |
-| vacuum | Robot | Start, pause, stop, return to dock, spot, locate, fan speed |
+| vacuum | The device itself (named after the robot) | Start, pause, stop, return to dock, spot, locate, fan speed |
 | select | Suction | Quiet / Standard / Strong |
 | select | Cleaning mode | Auto / Spot / Edge |
 | switch | Button light | |
@@ -58,7 +58,7 @@ The update interval can be changed in the integration options (default 30 s, min
 
 ## How consumables are calculated
 
-The robot does not report wear. The integration assumes rated lifetimes of **300 h** (main brush), **200 h** (side brush) and **150 h** (filter) and subtracts the cleaning time recorded in the TCL cloud since the last reset. The reset buttons start a new period. A reset made in the TCL Home app is detected and adopted automatically.
+The robot does not report wear. The integration assumes rated lifetimes of **300 h** (main brush), **200 h** (side brush) and **150 h** (filter) and subtracts the cleaning time recorded in the TCL cloud since the last reset. The reset buttons start a new period. If the robot reports its consumable counters (not all firmware does), resets made in the TCL Home app are adopted automatically.
 
 ## Known limitations
 
@@ -69,7 +69,7 @@ The robot does not report wear. The integration assumes rated lifetimes of **300
 
 ## Privacy
 
-Your TCL Home e-mail and password are stored in the Home Assistant config entry. The integration talks only to TCL and AWS endpoints used by the TCL Home app. Diagnostics and logs never contain your password, tokens, AWS keys or e-mail.
+Your TCL Home e-mail and password are stored in the Home Assistant config entry. The integration talks only to TCL and AWS endpoints used by the TCL Home app. Diagnostics never contain your password, tokens, AWS keys or e-mail. The integration itself never logs credentials, tokens or device IDs; Home Assistant may show the config entry title (your e-mail) in its own messages.
 
 ## Credits
 
