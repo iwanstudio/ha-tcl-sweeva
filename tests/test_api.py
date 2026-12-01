@@ -88,6 +88,11 @@ async def cloud(iot):
         )
 
 
+def age_login(cloud) -> None:
+    """Pretend the last full login happened long ago (past the cooldown)."""
+    cloud._last_login_attempt -= 301
+
+
 async def test_login_chain_ok(mock, cloud):
     await cloud.async_login()
     body = json.loads(mock.login.calls.last.request.content)
@@ -95,7 +100,6 @@ async def test_login_chain_ok(mock, cloud):
     assert body["channel"] == "app"
     assert body["username"] == "me@example.com"
     assert json.loads(mock.refresh.calls.last.request.content)["appId"] == APP_ID
-    assert cloud.country == "PL"
     assert cloud.username == "me@example.com"
 
 
@@ -137,6 +141,8 @@ async def test_set_publishes_desired(mock, cloud, iot):
 
 async def test_expired_aws_creds_relogin_once(mock, cloud, iot):
     iot.fail_first_shadow_with = "ExpiredToken"
+    await cloud.async_login()
+    age_login(cloud)
     shadow = await cloud.async_get_shadow("TESTDEVICE01")
     assert shadow["state"]["reported"]["charge"] == 80
     assert mock.login.call_count == 2
@@ -144,6 +150,8 @@ async def test_expired_aws_creds_relogin_once(mock, cloud, iot):
 
 async def test_persistent_aws_failure_raises_api_error(mock, cloud, iot):
     iot.always_fail_with = "ExpiredTokenException"
+    await cloud.async_login()
+    age_login(cloud)
     with pytest.raises(TclApiError):
         await cloud.async_get_shadow("TESTDEVICE01")
     assert mock.login.call_count == 2
@@ -154,6 +162,8 @@ async def test_http_401_relogin_once(mock, cloud, load_fixture):
         httpx.Response(401, json={"code": 401}),
         httpx.Response(200, json=load_fixture("things.json")),
     ]
+    await cloud.async_login()
+    age_login(cloud)
     robots = await cloud.async_get_robots()
     assert len(robots) == 1
     assert mock.login.call_count == 2
@@ -194,6 +204,7 @@ async def test_server_error_raises_api_error(mock, cloud):
 async def test_rejected_refresh_falls_back_to_login(mock, cloud):
     await cloud.async_login()
     cloud._saas_exp = time.time() + 10
+    age_login(cloud)
     # second refresh call (inside the re-login) falls through to the default response
     mock.refresh.side_effect = [httpx.Response(401), mock.refresh.return_value]
     robots = await cloud.async_get_robots()
@@ -204,7 +215,99 @@ async def test_rejected_refresh_falls_back_to_login(mock, cloud):
 async def test_rejected_cognito_falls_back_to_login(mock, cloud):
     await cloud.async_login()
     cloud._creds_exp = time.time() + 10
+    age_login(cloud)
     mock.cognito.side_effect = [httpx.Response(403), mock.cognito.return_value]
     robots = await cloud.async_get_robots()
     assert len(robots) == 1
     assert mock.login.call_count == 2
+
+
+async def test_permanent_access_denied_logs_in_once_per_cooldown(mock, cloud, iot):
+    iot.always_fail_with = "AccessDeniedException"
+    for _ in range(3):
+        with pytest.raises(TclApiError):
+            await cloud.async_get_shadow("TESTDEVICE01")
+    assert mock.login.call_count == 1  # re-login blocked by the cooldown
+    age_login(cloud)
+    with pytest.raises(TclApiError):
+        await cloud.async_get_shadow("TESTDEVICE01")
+    assert mock.login.call_count == 2  # cooldown expired
+
+
+async def test_failed_login_does_not_flood(mock, cloud):
+    mock.urls.respond(500, text="boom")
+    for _ in range(3):
+        with pytest.raises(TclApiError):
+            await cloud.async_get_robots()
+    assert mock.login.call_count == 1
+
+
+async def test_login_http_401_is_api_error_not_auth(mock, cloud):
+    mock.login.respond(401, json={})
+    with pytest.raises(TclApiError) as exc:
+        await cloud.async_login()
+    assert not isinstance(exc.value, TclAuthError)
+
+
+async def test_malformed_login_response_is_api_error(mock, cloud):
+    mock.login.respond(json={"status": 1, "user": {"username": "x"}})  # no token
+    with pytest.raises(TclApiError):
+        await cloud.async_login()
+
+
+async def test_malformed_cloud_urls_is_api_error(mock, cloud):
+    mock.urls.respond(json={"data": ["not", "a", "dict"]})
+    with pytest.raises(TclApiError):
+        await cloud.async_login()
+
+
+async def test_malformed_shadow_is_api_error(mock, cloud, iot):
+    iot.shadow = None
+    iot.get_thing_shadow = lambda thingName: {"payload": io.BytesIO(b"not json")}
+    with pytest.raises(TclApiError):
+        await cloud.async_get_shadow("TESTDEVICE01")
+
+
+def test_missing_or_zero_exp_uses_fallback_ttl():
+    from custom_components.tcl_sweeva.api import _exp_or_default
+
+    assert _exp_or_default({}, "exp") > time.time() + 3000
+    assert _exp_or_default({"exp": 0}, "exp") > time.time() + 3000
+    assert _exp_or_default({"exp": 5000000000}, "exp") == 5000000000
+
+
+async def test_sso_token_without_exp_does_not_relogin_every_call(mock, cloud, load_fixture):
+    import jwt as pyjwt
+
+    login = load_fixture("login_ok.json")
+    login["token"] = pyjwt.encode({"sub": "x"}, "test-key-not-secret-0123456789abcdef", "HS256")
+    mock.login.respond(json=login)
+    await cloud.async_login()
+    await cloud.async_get_robots()
+    await cloud.async_get_robots()
+    assert mock.login.call_count == 1
+
+
+def test_default_iot_factory_sets_timeouts(monkeypatch):
+    import boto3
+
+    from custom_components.tcl_sweeva import api
+
+    captured = {}
+
+    class _Sess:
+        def __init__(self, **kw):
+            pass
+
+        def client(self, name, config=None):
+            captured["config"] = config
+            return object()
+
+    monkeypatch.setattr(boto3.session, "Session", _Sess)
+    api._default_iot_factory(
+        "eu-central-1", {"AccessKeyId": "a", "SecretKey": "b", "SessionToken": "c"}
+    )
+    cfg = captured["config"]
+    assert cfg.connect_timeout == 5
+    assert cfg.read_timeout == 10
+    assert cfg.retries["max_attempts"] == 2

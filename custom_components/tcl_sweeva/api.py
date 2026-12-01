@@ -8,7 +8,8 @@ import logging
 import random
 import string
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import httpx
@@ -22,6 +23,9 @@ _LOGGER = logging.getLogger(__name__)
 
 REQUEST_TIMEOUT = 15
 TOKEN_MARGIN = 60  # seconds before expiry at which tokens are renewed
+LOGIN_COOLDOWN = 300  # minimum seconds between two full login attempts
+FALLBACK_TTL = 3600  # assumed token lifetime when the JWT carries no usable exp
+_PARSE_ERRORS = (KeyError, TypeError, ValueError, AttributeError)
 _EXPIRED_AWS_CODES = {
     "ExpiredTokenException",
     "ExpiredToken",
@@ -40,8 +44,21 @@ class TclApiError(Exception):
     """The TCL cloud (or AWS IoT) could not be reached or returned an error."""
 
 
+class TclSessionError(TclApiError):
+    """The cloud keeps rejecting the session, or a re-login is on cooldown."""
+
+
 class _Expired(Exception):
     """Internal: a token was rejected; a full re-login may help."""
+
+
+@contextmanager
+def _parsing() -> Iterator[None]:
+    """Turn response-shape surprises into TclApiError."""
+    try:
+        yield
+    except _PARSE_ERRORS as err:
+        raise TclApiError(f"Unexpected response from TCL cloud ({type(err).__name__})") from err
 
 
 def _get(d: dict, *keys: str) -> Any:
@@ -81,15 +98,28 @@ def _epoch_seconds(value: Any) -> float:
     return value / 1000 if value > 1e11 else value
 
 
+def _exp_or_default(claims: dict, *keys: str) -> float:
+    """Expiry (epoch seconds) from token claims, or now + FALLBACK_TTL if missing/zero."""
+    value = _get(claims, *keys)
+    if not value:
+        return time.time() + FALLBACK_TTL
+    return _epoch_seconds(value)
+
+
 def _default_iot_factory(region: str, creds: dict) -> Any:
     import boto3  # lazy: heavy import, runs in the executor
+
+    from botocore.config import Config
 
     return boto3.session.Session(
         region_name=region,
         aws_access_key_id=creds["AccessKeyId"],
         aws_secret_access_key=creds["SecretKey"],
         aws_session_token=creds["SessionToken"],
-    ).client("iot-data")
+    ).client(
+        "iot-data",
+        config=Config(connect_timeout=5, read_timeout=10, retries={"max_attempts": 2}),
+    )
 
 
 class TclCloud:
@@ -109,6 +139,7 @@ class TclCloud:
         self._run_sync = run_sync
         self._iot_factory = iot_factory or _default_iot_factory
         self._lock = asyncio.Lock()
+        self._last_login_attempt: float | None = None
         self._reset()
 
     def _reset(self) -> None:
@@ -122,10 +153,6 @@ class TclCloud:
         self._cognito_exp = 0.0
         self._creds_exp = 0.0
         self._iot: Any = None
-
-    @property
-    def country(self) -> str | None:
-        return _get(self._user, "countryAbbr", "country_abbr")
 
     # ------------------------------------------------------------------ HTTP
 
@@ -151,7 +178,18 @@ class TclCloud:
             await self._login()
 
     async def _login(self) -> None:
+        now = time.monotonic()
+        if (
+            self._last_login_attempt is not None
+            and now - self._last_login_attempt < LOGIN_COOLDOWN
+        ):
+            raise TclSessionError("TCL login is on cooldown after a recent attempt")
+        self._last_login_attempt = now
         self._reset()
+        with _parsing():
+            await self._login_steps()
+
+    async def _login_steps(self) -> None:
         try:
             auth = await self._request(
                 "POST",
@@ -175,12 +213,12 @@ class TclCloud:
                 },
             )
         except _Expired as err:
-            raise TclAuthError("Login rejected") from err
+            raise TclApiError("Login request rejected (HTTP 401/403)") from err
         if not isinstance(auth, dict) or auth.get("status") != 1:
             raise TclAuthError("Invalid username or password")
         self._user = auth.get("user") or {}
         self._sso_token = auth["token"]
-        self._sso_exp = float(_claims(self._sso_token).get("exp", 0))
+        self._sso_exp = _exp_or_default(_claims(self._sso_token), "exp")
 
         try:
             urls = await self._request(
@@ -217,10 +255,8 @@ class TclCloud:
         if not self._saas or not self._cognito:
             raise TclApiError("Token refresh returned no tokens")
         saas_claims = _claims(self._saas)
-        self._saas_exp = _epoch_seconds(
-            _get(saas_claims, "expiredDate", "exp") or time.time() + 3600
-        )
-        self._cognito_exp = _epoch_seconds(_claims(self._cognito).get("exp", 0))
+        self._saas_exp = _exp_or_default(saas_claims, "expiredDate", "exp")
+        self._cognito_exp = _exp_or_default(_claims(self._cognito), "exp")
         await self._refresh_credentials()
 
     async def _refresh_credentials(self) -> None:
@@ -249,32 +285,38 @@ class TclCloud:
     async def _ensure_tokens(self) -> None:
         """Make sure every token is valid, refreshing from the lowest needed step."""
         async with self._lock:
-            horizon = time.time() + TOKEN_MARGIN
-            if not self._saas or self._sso_exp < horizon:
-                await self._login()
-            else:
-                try:
-                    if self._saas_exp < horizon or self._cognito_exp < horizon:
-                        await self._refresh_tokens()
-                    elif self._creds_exp < horizon:
-                        await self._refresh_credentials()
-                except _Expired:
-                    _LOGGER.debug("Token refresh rejected, logging in again")
-                    await self._login()
+            with _parsing():
+                await self._ensure_tokens_locked()
+
+    async def _ensure_tokens_locked(self) -> None:
+        horizon = time.time() + TOKEN_MARGIN
+        if not self._saas or self._sso_exp < horizon:
+            await self._login()
+            return
+        try:
+            if self._saas_exp < horizon or self._cognito_exp < horizon:
+                await self._refresh_tokens()
+            elif self._creds_exp < horizon:
+                await self._refresh_credentials()
+        except _Expired:
+            _LOGGER.debug("Token refresh rejected, logging in again")
+            await self._login()
 
     async def _call(self, op: Callable[[], Awaitable[Any]]) -> Any:
         """Run op with valid tokens; on a rejected token re-login once and retry."""
         await self._ensure_tokens()
         try:
-            return await op()
+            with _parsing():
+                return await op()
         except _Expired:
             _LOGGER.debug("TCL cloud rejected a token, logging in again")
         async with self._lock:
             await self._login()
         try:
-            return await op()
+            with _parsing():
+                return await op()
         except _Expired as err:
-            raise TclApiError("TCL cloud rejected the session after re-login") from err
+            raise TclSessionError("TCL cloud rejected the session after re-login") from err
 
     # ------------------------------------------------------------ REST calls
 
@@ -296,9 +338,10 @@ class TclCloud:
         data = await self._call(
             lambda: self._rest("POST", "device_url", "/v3/user/get_things", json={})
         )
-        return [
-            RobotInfo.from_thing(t) for t in data or [] if t.get("category") == "RV"
-        ]
+        with _parsing():
+            return [
+                RobotInfo.from_thing(t) for t in data or [] if t.get("category") == "RV"
+            ]
 
     async def async_get_run_log(self, device_id: str, product_key: str, size: int = 20) -> dict:
         data = await self._call(
@@ -322,11 +365,12 @@ class TclCloud:
                 "POST", "device_url", "/v3/thing/error-list", json={"productKey": product_key}
             )
         )
-        return {
-            int(e["errorNum"]): {"code": e.get("errorCode"), "desc": e.get("errorDesc")}
-            for e in data or []
-            if "errorNum" in e
-        }
+        with _parsing():
+            return {
+                int(e["errorNum"]): {"code": e.get("errorCode"), "desc": e.get("errorDesc")}
+                for e in data or []
+                if "errorNum" in e
+            }
 
     # ------------------------------------------------------------- AWS shadow
 
