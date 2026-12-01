@@ -194,23 +194,23 @@ class TclCloud:
         self._urls = (urls or {}).get("data") or {}
         if not self._urls.get("cloud_url") or not self._urls.get("cloud_region"):
             raise TclApiError("Cloud URL lookup returned no endpoints")
-        await self._refresh_tokens()
+        try:
+            await self._refresh_tokens()
+        except _Expired as err:
+            raise TclApiError("Token refresh rejected right after login") from err
 
     async def _refresh_tokens(self) -> None:
         """Steps 3 + 4: saas/cognito tokens, then AWS credentials."""
-        try:
-            resp = await self._request(
-                "POST",
-                f"{self._urls['cloud_url']}/v3/auth/refresh_tokens",
-                json={
-                    "userId": self._user["username"],
-                    "ssoToken": self._sso_token,
-                    "appId": APP_ID,
-                },
-                headers=_JSON_HEADERS,
-            )
-        except _Expired as err:
-            raise TclApiError("Token refresh rejected") from err
+        resp = await self._request(  # _Expired propagates to the caller
+            "POST",
+            f"{self._urls['cloud_url']}/v3/auth/refresh_tokens",
+            json={
+                "userId": self._user["username"],
+                "ssoToken": self._sso_token,
+                "appId": APP_ID,
+            },
+            headers=_JSON_HEADERS,
+        )
         data = (resp or {}).get("data") or {}
         self._saas = _get(data, "saasToken", "saas_token")
         self._cognito = _get(data, "cognitoToken", "cognito_token")
@@ -225,21 +225,18 @@ class TclCloud:
 
     async def _refresh_credentials(self) -> None:
         region = self._urls["cloud_region"]
-        try:
-            resp = await self._request(
-                "POST",
-                f"https://cognito-identity.{region}.amazonaws.com/",
-                json={
-                    "IdentityId": _claims(self._cognito)["sub"],
-                    "Logins": {"cognito-identity.amazonaws.com": self._cognito},
-                },
-                headers={
-                    "X-Amz-Target": "AWSCognitoIdentityService.GetCredentialsForIdentity",
-                    "content-type": "application/x-amz-json-1.1",
-                },
-            )
-        except _Expired as err:
-            raise TclApiError("AWS credential request rejected") from err
+        resp = await self._request(  # _Expired propagates to the caller
+            "POST",
+            f"https://cognito-identity.{region}.amazonaws.com/",
+            json={
+                "IdentityId": _claims(self._cognito)["sub"],
+                "Logins": {"cognito-identity.amazonaws.com": self._cognito},
+            },
+            headers={
+                "X-Amz-Target": "AWSCognitoIdentityService.GetCredentialsForIdentity",
+                "content-type": "application/x-amz-json-1.1",
+            },
+        )
         creds = (resp or {}).get("Credentials")
         if not creds:
             raise TclApiError("AWS credential request returned no credentials")
@@ -255,10 +252,15 @@ class TclCloud:
             horizon = time.time() + TOKEN_MARGIN
             if not self._saas or self._sso_exp < horizon:
                 await self._login()
-            elif self._saas_exp < horizon or self._cognito_exp < horizon:
-                await self._refresh_tokens()
-            elif self._creds_exp < horizon:
-                await self._refresh_credentials()
+            else:
+                try:
+                    if self._saas_exp < horizon or self._cognito_exp < horizon:
+                        await self._refresh_tokens()
+                    elif self._creds_exp < horizon:
+                        await self._refresh_credentials()
+                except _Expired:
+                    _LOGGER.debug("Token refresh rejected, logging in again")
+                    await self._login()
 
     async def _call(self, op: Callable[[], Awaitable[Any]]) -> Any:
         """Run op with valid tokens; on a rejected token re-login once and retry."""

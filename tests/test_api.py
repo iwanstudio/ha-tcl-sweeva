@@ -189,3 +189,22 @@ async def test_server_error_raises_api_error(mock, cloud):
     mock.things.respond(500, text="boom")
     with pytest.raises(TclApiError):
         await cloud.async_get_robots()
+
+
+async def test_rejected_refresh_falls_back_to_login(mock, cloud):
+    await cloud.async_login()
+    cloud._saas_exp = time.time() + 10
+    # second refresh call (inside the re-login) falls through to the default response
+    mock.refresh.side_effect = [httpx.Response(401), mock.refresh.return_value]
+    robots = await cloud.async_get_robots()
+    assert len(robots) == 1
+    assert mock.login.call_count == 2
+
+
+async def test_rejected_cognito_falls_back_to_login(mock, cloud):
+    await cloud.async_login()
+    cloud._creds_exp = time.time() + 10
+    mock.cognito.side_effect = [httpx.Response(403), mock.cognito.return_value]
+    robots = await cloud.async_get_robots()
+    assert len(robots) == 1
+    assert mock.login.call_count == 2
