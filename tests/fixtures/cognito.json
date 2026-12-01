@@ -1,0 +1,9 @@
+{
+  "IdentityId": "eu-central-1:test-identity",
+  "Credentials": {
+    "AccessKeyId": "AKIATESTKEY",
+    "SecretKey": "test-secret",
+    "SessionToken": "test-session",
+    "Expiration": "__EXP__"
+  }
+}

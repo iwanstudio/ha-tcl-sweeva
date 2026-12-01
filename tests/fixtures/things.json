@@ -1,0 +1,32 @@
+{
+  "code": 0,
+  "message": "SUCCESS",
+  "data": [
+    {
+      "deviceId": "TESTDEVICE01",
+      "productKey": "TESTPRODUCTKEY01",
+      "platform": "TCLIOT",
+      "nickName": "Sweeva 2000",
+      "deviceName": "Sweeva 2000",
+      "category": "RV",
+      "type": 1,
+      "isOnline": "1",
+      "deviceType": "",
+      "firmwareVersion": "V8-R82CT08-WFMV025.3.0.5",
+      "TSLVersion": "V3.0.0"
+    },
+    {
+      "deviceId": "TESTDEVICE02",
+      "productKey": "TESTPRODUCTKEY02",
+      "platform": "TCLIOT",
+      "nickName": "TV",
+      "deviceName": "Smart TV",
+      "category": "TV",
+      "type": 1,
+      "isOnline": "1",
+      "deviceType": "TCL-EU-RTD51M-S1",
+      "firmwareVersion": null,
+      "TSLVersion": "V3.0.0"
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "code": 0,
+  "message": "SUCCESS",
+  "data": [
+    {
+      "errorName": "",
+      "errorCode": "E1",
+      "errorNum": 10,
+      "errorDesc": "Sweeva's rolling brush is stuck.",
+      "cause": [],
+      "solution": [
+        "1. Turn off Sweeva's and remove any hair or debris from the rolling brush."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "E2-1",
+      "errorNum": 2,
+      "errorDesc": "Sweeva's left side brush is stuck.",
+      "cause": [],
+      "solution": [
+        "1. Turn off Sweeva's and remove any hair or debris from the left/right brush."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "E2-2",
+      "errorNum": 4,
+      "errorDesc": "Sweeva's right brush is stuck.",
+      "cause": [],
+      "solution": [
+        "1. Turn off Sweeva's and remove any hair or debris from the left/right brush."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "E3-1",
+      "errorNum": 6,
+      "errorDesc": "Sweeva's left side wheel is stuck.",
+      "cause": [],
+      "solution": [
+        "1. Turn off Sweeva's and remove any hair or debris from the wheel."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "E3-2",
+      "errorNum": 8,
+      "errorDesc": "Sweeva's right wheel is stuck.",
+      "cause": [],
+      "solution": [
+        "1. Turn off Sweeva's and remove any hair or debris from the wheel."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "E5-1",
+      "errorNum": 11,
+      "errorDesc": "Sweeva's suction fan is stuck.",
+      "cause": [],
+      "solution": [
+        "1. Turn off Sweeva's, then remove and empty the dust collector.",
+        "2. Make sure the suction inlet is not blocked by any hair or debris."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "E5-2",
+      "errorNum": 12,
+      "errorDesc": "Sweeva's suction fan is stuck.",
+      "cause": [],
+      "solution": [
+        "1. Turn off Sweeva's, then remove and empty the dust collector.",
+        "2. Make sure the suction inlet is not blocked by any hair or debris."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "W1",
+      "errorNum": 10010,
+      "errorDesc": "Sweeva could not detect the dust box.",
+      "cause": [],
+      "solution": [
+        "1. Please check it and try again."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "W12",
+      "errorNum": 10012,
+      "errorDesc": "Sweeva could not find the charging dock.",
+      "cause": [],
+      "solution": [
+        "1. Manually charge Sweeva's for at least 5 hours."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "W2",
+      "errorNum": 10011,
+      "errorDesc": "Sweeva could not detect the water tank",
+      "cause": [],
+      "solution": [
+        "1. Please check it and try again."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "W3-1",
+      "errorNum": 1007,
+      "errorDesc": "Sweeva is off the ground",
+      "cause": [],
+      "solution": [
+        "1. Please check it and try again."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "W3-2",
+      "errorNum": 1008,
+      "errorDesc": "Sweeva is off the ground",
+      "cause": [],
+      "solution": [
+        "1. Please check it and try again."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "W3-3",
+      "errorNum": 1009,
+      "errorDesc": "Sweeva is off the ground",
+      "cause": [],
+      "solution": [
+        "1. Please check it and try again."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "W5",
+      "errorNum": 1005,
+      "errorDesc": "Sweeva's left front bumper is stuck.",
+      "cause": [],
+      "solution": [
+        "1. Manually move Sweeva's to a free place."
+      ]
+    },
+    {
+      "errorName": "",
+      "errorCode": "W6",
+      "errorNum": 1006,
+      "errorDesc": "Sweeva's right front bumper is stuck.",
+      "cause": [],
+      "solution": [
+        "1. Manually move Sweeva's to a free place."
+      ]
+    }
+  ]
+}

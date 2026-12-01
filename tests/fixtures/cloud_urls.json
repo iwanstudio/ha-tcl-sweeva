@@ -1,0 +1,21 @@
+{
+  "code": 0,
+  "message": "SUCCESS",
+  "data": {
+    "sso_region": "FR",
+    "cloud_region": "eu-central-1",
+    "sso_url": "https://pa.account.tcl.com",
+    "cloud_url": "https://eu-api-prod.aws.tcljd.com",
+    "icon_resource_url": "https://eu-default-prod.aws.tcljd.com",
+    "identity_pool_id": "eu-central-1:00000000-0000-0000-0000-000000000000",
+    "upload_web_url": "https://prod-eu-web.aws.tcljd.com",
+    "newStruct": 0,
+    "device_url": "https://eu-api-prod.aws.tcljd.com",
+    "cloud_url_emq": "https://eu-iot-api-prod.tcljd.com",
+    "is_cross_origin": 0,
+    "video_service_download_url": "https://eu-video-download-api-prod.tcljd.com",
+    "video_service_upload_url": "https://eu-video-upload-api-prod.tcljd.com",
+    "webrtc_url": "https://eu-webrtc-api-prod.tcljd.com",
+    "video_service_device_download_url": "https://eu-video-download-device-prod.tcljd.com"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "code": 0,
+  "data": {
+    "saasToken": "__SAAS__",
+    "cognitoToken": "__COGNITO__"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "status": 1,
+  "token": "__SSO_TOKEN__",
+  "refresh_token": "__REFRESH_TOKEN__",
+  "user": {
+    "username": "test-sso-id",
+    "countryAbbr": "PL"
+  }
+}
