@@ -1,0 +1,136 @@
+"""Run history and consumables tracking (pure logic, serializable)."""
+from __future__ import annotations
+
+from typing import Any
+
+from .const import CONSUMABLE_LIFETIME_H
+from .models import RobotState
+
+_START_MATCH_WINDOW_S = 120
+_MAX_SEEN_IDS = 200
+_ACTIVE = ("cleaning", "returning")
+_ENDED = ("docked", "paused", "idle")
+# brushStatus key -> consumable part
+_BRUSH_KEYS = {"main": "main", "side": "side", "straine": "filter"}
+
+
+class HistoryTracker:
+    """Accumulates cleaning time from the cloud run log and tracks consumables."""
+
+    def __init__(self) -> None:
+        self._total_seconds = 0
+        self._times: int | None = None
+        self._last: dict | None = None
+        self._seen_ids: list[str] = []
+        self._newest_id: str | None = None
+        self._pending_start: dict | None = None
+        self._baseline: dict[str, float] = {part: 0 for part in CONSUMABLE_LIFETIME_H}
+        self._brush_ts_seen: int | None = None
+
+    @property
+    def last(self) -> dict | None:
+        return self._last
+
+    @property
+    def times(self) -> int | None:
+        return self._times
+
+    @property
+    def total_seconds(self) -> int:
+        return self._total_seconds
+
+    @classmethod
+    def from_dict(cls, d: dict | None) -> HistoryTracker:
+        tracker = cls()
+        if not d:
+            return tracker
+        tracker._total_seconds = int(d.get("total_seconds", 0))
+        tracker._times = d.get("times")
+        tracker._last = d.get("last")
+        tracker._seen_ids = list(d.get("seen_ids", []))
+        tracker._newest_id = d.get("newest_id")
+        tracker._pending_start = d.get("pending_start")
+        tracker._baseline.update(d.get("baseline") or {})
+        tracker._brush_ts_seen = d.get("brush_ts_seen")
+        return tracker
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "total_seconds": self._total_seconds,
+            "times": self._times,
+            "last": self._last,
+            "seen_ids": list(self._seen_ids),
+            "newest_id": self._newest_id,
+            "pending_start": self._pending_start,
+            "baseline": dict(self._baseline),
+            "brush_ts_seen": self._brush_ts_seen,
+        }
+
+    def on_state(self, prev: RobotState | None, cur: RobotState, now: int) -> bool:
+        """Track state changes; True when a cleaning has just ended."""
+        if prev is None:
+            return False
+        prev_act, cur_act = prev.activity, cur.activity
+        if cur_act == "cleaning" and prev_act != "cleaning":
+            self._pending_start = {"ts": now, "mode": cur.cleaning_mode, "suction": cur.suction}
+        return prev_act in _ACTIVE and cur_act in _ENDED
+
+    def on_run_log(self, data: dict) -> None:
+        """Ingest the run-log payload (newest entry first)."""
+        logs = data.get("logs") or []
+        first_ever = self._newest_id is None and not self._seen_ids
+        if first_ever and data.get("totalTime") is not None:
+            self._total_seconds = int(data["totalTime"])
+            self._seen_ids = [log["id"] for log in reversed(logs) if "id" in log]
+        else:
+            for log in reversed(logs):
+                log_id = log.get("id")
+                if log_id is None or log_id in self._seen_ids:
+                    continue
+                self._seen_ids.append(log_id)
+                self._total_seconds += int(log.get("durationTime") or 0)
+        del self._seen_ids[:-_MAX_SEEN_IDS]
+
+        if data.get("times") is not None:
+            self._times = data["times"]
+
+        if logs and logs[0].get("id") is not None and logs[0]["id"] != self._newest_id:
+            newest = logs[0]
+            self._newest_id = newest["id"]
+            start = newest.get("startTime")
+            mode = suction = None
+            pending = self._pending_start
+            if (
+                pending is not None
+                and start is not None
+                and abs(pending["ts"] - start) <= _START_MATCH_WINDOW_S
+            ):
+                mode, suction = pending.get("mode"), pending.get("suction")
+                self._pending_start = None
+            self._last = {
+                "start": start,
+                "duration_s": newest.get("durationTime"),
+                "mode": mode,
+                "suction": suction,
+            }
+
+    def remaining_hours(self, part: str) -> float:
+        used_h = (self._total_seconds - self._baseline[part]) / 3600
+        return CONSUMABLE_LIFETIME_H[part] - used_h
+
+    def reset(self, part: str) -> None:
+        self._baseline[part] = self._total_seconds
+
+    def on_brush_status(self, brush: dict | None, ts: int | None) -> None:
+        """Adopt the robot's own consumable counters when they are newer."""
+        if not brush or ts is None:
+            return
+        if self._brush_ts_seen is not None and ts <= self._brush_ts_seen:
+            return
+        for key, part in _BRUSH_KEYS.items():
+            value = brush.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                self._baseline[part] = (
+                    self._total_seconds - (CONSUMABLE_LIFETIME_H[part] - value) * 3600
+                )
+        self._brush_ts_seen = ts
