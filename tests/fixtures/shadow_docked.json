@@ -1,0 +1,124 @@
+{
+  "state": {
+    "desired": {
+      "onCharging": 1,
+      "errorCode": [],
+      "warningCode": [],
+      "charge": 100,
+      "cleaningMode": 4,
+      "suctionStrength": 1,
+      "odographNum": {
+        "left": 9,
+        "right": 19
+      },
+      "otaStatus": 3,
+      "findRobot": 0,
+      "buttonLight": 1,
+      "cleanTime": 0
+    },
+    "reported": {
+      "selfLearnSwitch": 0,
+      "authFlag": {
+        "alexa": true
+      },
+      "onCharging": 1,
+      "errorCode": [],
+      "warningCode": [],
+      "charge": 100,
+      "cleaningMode": 4,
+      "suctionStrength": 1,
+      "odographNum": {
+        "left": 9,
+        "right": 19
+      },
+      "otaStatus": 3,
+      "findRobot": 0,
+      "buttonLight": 1,
+      "cleanTime": 0
+    }
+  },
+  "metadata": {
+    "desired": {
+      "onCharging": {
+        "timestamp": 1796151954
+      },
+      "errorCode": [],
+      "warningCode": [],
+      "charge": {
+        "timestamp": 1796154894
+      },
+      "cleaningMode": {
+        "timestamp": 1796151908
+      },
+      "suctionStrength": {
+        "timestamp": 1796138280
+      },
+      "odographNum": {
+        "left": {
+          "timestamp": 1796138241
+        },
+        "right": {
+          "timestamp": 1796138241
+        }
+      },
+      "otaStatus": {
+        "timestamp": 1796138241
+      },
+      "findRobot": {
+        "timestamp": 1796138241
+      },
+      "buttonLight": {
+        "timestamp": 1796138241
+      },
+      "cleanTime": {
+        "timestamp": 1796138241
+      }
+    },
+    "reported": {
+      "selfLearnSwitch": {
+        "timestamp": 1796070756
+      },
+      "authFlag": {
+        "alexa": {
+          "timestamp": 1796070756
+        }
+      },
+      "onCharging": {
+        "timestamp": 1796151954
+      },
+      "errorCode": [],
+      "warningCode": [],
+      "charge": {
+        "timestamp": 1796154894
+      },
+      "cleaningMode": {
+        "timestamp": 1796151908
+      },
+      "suctionStrength": {
+        "timestamp": 1796138280
+      },
+      "odographNum": {
+        "left": {
+          "timestamp": 1796138241
+        },
+        "right": {
+          "timestamp": 1796138241
+        }
+      },
+      "otaStatus": {
+        "timestamp": 1796138241
+      },
+      "findRobot": {
+        "timestamp": 1796138241
+      },
+      "buttonLight": {
+        "timestamp": 1796138241
+      },
+      "cleanTime": {
+        "timestamp": 1796138241
+      }
+    }
+  },
+  "version": 366,
+  "timestamp": 1796155029
+}

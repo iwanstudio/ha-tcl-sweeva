@@ -1,0 +1,4 @@
+pytest-homeassistant-custom-component
+respx
+boto3
+PyJWT
