@@ -82,12 +82,3 @@ This project is not affiliated with, endorsed by or supported by TCL. Use at you
 ## License
 
 MIT, see [LICENSE](LICENSE).
-
-## Publishing checklist
-
-For the maintainer:
-
-- Set the GitHub repository description and topics: `home-assistant`, `hacs`, `tcl`, `robot-vacuum`, `sweeva`.
-- Provide a brand icon according to the current HACS / Home Assistant brands requirements (neutral artwork, no TCL logo), then remove `ignore: brands` from `.github/workflows/validate.yml`.
-- Create the first GitHub release `v0.1.0`, matching the version in `manifest.json`.
-- Open a PR to `hacs/default` to list the integration.
