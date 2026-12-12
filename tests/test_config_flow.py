@@ -14,9 +14,19 @@ async def _start(hass: HomeAssistant):
     return await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
 
 
+def _assert_password_selector(result) -> None:
+    selector = next(
+        validator
+        for key, validator in result["data_schema"].schema.items()
+        if key.schema == "password"
+    )
+    assert selector.serialize()["selector"]["text"]["type"] == "password"
+
+
 async def test_flow_user_ok(hass: HomeAssistant, cloud) -> None:
     result = await _start(hass)
     assert result["type"] is data_entry_flow.FlowResultType.FORM
+    _assert_password_selector(result)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDS)
     assert result["type"] is data_entry_flow.FlowResultType.CREATE_ENTRY
     assert result["title"] == "User@Example.com"
@@ -68,6 +78,7 @@ async def test_reauth_updates_password(hass: HomeAssistant, cloud) -> None:
     entry.add_to_hass(hass)
     result = await entry.start_reauth_flow(hass)
     assert result["step_id"] == "reauth_confirm"
+    _assert_password_selector(result)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"password": "new-pw"}
     )

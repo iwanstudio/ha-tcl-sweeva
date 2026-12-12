@@ -4,9 +4,9 @@ Unofficial Home Assistant integration for the **TCL Sweeva** robot vacuum, using
 
 ## Features
 
-- Vacuum entity: start, pause, stop, return to dock, spot cleaning (unverified), locate, fan speed (quiet / standard / strong).
+- Vacuum entity: start, pause, stop, return to dock, locate, fan speed (quiet / standard / strong).
 - Battery, charging and problem status.
-- Cleaning mode (auto / spot / edge; spot and edge are unverified) and suction selectors, button light switch.
+- Cleaning mode (auto only) and suction selectors, button light switch.
 - Last cleaning details, cleaning counters and totals from the cloud run log.
 - Consumable tracking (main brush, side brush, filter) with reset buttons.
 - Error and warning descriptions from the TCL error dictionary.
@@ -41,9 +41,9 @@ The update interval can be changed in the integration options (default 30 s, min
 
 | Platform | Entity | Notes |
 | --- | --- | --- |
-| vacuum | The device itself (named after the robot) | Start, pause, stop, return to dock, spot, locate, fan speed |
+| vacuum | The device itself (named after the robot) | Start, pause, stop, return to dock, locate, fan speed |
 | select | Suction | Quiet / Standard / Strong |
-| select | Cleaning mode | Auto / Spot / Edge |
+| select | Cleaning mode | Auto only |
 | switch | Button light | |
 | button | Locate | Makes the robot announce itself |
 | button | Reset main brush / side brush / filter | Config category |
@@ -63,7 +63,7 @@ The robot does not report wear. The integration assumes rated lifetimes of **300
 ## Known limitations
 
 - Cloud polling (30 s by default); the integration does not work without internet access or when the TCL cloud is down.
-- Spot and edge cleaning modes are not yet verified on a real robot.
+- Starting spot or edge cleaning from Home Assistant is not supported. The last-clean sensor can still report those modes when observed.
 - The meaning of the wheel odometer values is unknown.
 - No map support.
 

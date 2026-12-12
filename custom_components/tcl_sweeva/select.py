@@ -3,14 +3,15 @@ from __future__ import annotations
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import SweevaConfigEntry
+from .const import CleaningMode
 from .coordinator import SweevaCoordinator
 from .entity import SweevaEntity
 
 SUCTION_OPTIONS = ["quiet", "standard", "strong"]
-MODE_OPTIONS = ["auto", "spot", "edge"]
 
 
 async def async_setup_entry(
@@ -48,10 +49,10 @@ class SuctionSelect(SweevaEntity, SelectEntity):
 
 
 class CleaningModeSelect(SweevaEntity, SelectEntity):
-    """Selecting a mode starts cleaning in that mode."""
+    """Start automatic cleaning via the existing mode entity."""
 
     _attr_translation_key = "cleaning_mode"
-    _attr_options = MODE_OPTIONS
+    _attr_options = ["auto"]
 
     def __init__(self, coordinator: SweevaCoordinator) -> None:
         super().__init__(coordinator, "cleaning_mode")
@@ -59,11 +60,9 @@ class CleaningModeSelect(SweevaEntity, SelectEntity):
     @property
     def current_option(self) -> str | None:
         mode = self.coordinator.data.state.cleaning_mode
-        if mode is None or not 0 <= mode < len(MODE_OPTIONS):
-            return None
-        return MODE_OPTIONS[mode]
+        return "auto" if mode == CleaningMode.AUTO else None
 
     async def async_select_option(self, option: str) -> None:
-        await self.coordinator.async_command(
-            {"cleaningMode": MODE_OPTIONS.index(option)}
-        )
+        if option != "auto":
+            raise ServiceValidationError(f"Unsupported cleaning mode: {option!r}")
+        await self.coordinator.async_command({"cleaningMode": int(CleaningMode.AUTO)})

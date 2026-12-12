@@ -46,7 +46,6 @@ class SweevaVacuum(SweevaEntity, StateVacuumEntity):
         | VacuumEntityFeature.PAUSE
         | VacuumEntityFeature.STOP
         | VacuumEntityFeature.RETURN_HOME
-        | VacuumEntityFeature.CLEAN_SPOT
         | VacuumEntityFeature.FAN_SPEED
         | VacuumEntityFeature.LOCATE
         | VacuumEntityFeature.STATE
@@ -78,9 +77,6 @@ class SweevaVacuum(SweevaEntity, StateVacuumEntity):
 
     async def async_return_to_base(self, **kwargs) -> None:
         await self.coordinator.async_command({"cleaningMode": int(CleaningMode.DOCK)})
-
-    async def async_clean_spot(self, **kwargs) -> None:
-        await self.coordinator.async_command({"cleaningMode": int(CleaningMode.SPOT)})
 
     async def async_set_fan_speed(self, fan_speed: str, **kwargs) -> None:
         if fan_speed not in FAN_SPEEDS:

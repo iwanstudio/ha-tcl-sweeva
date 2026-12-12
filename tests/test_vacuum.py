@@ -1,6 +1,7 @@
 """Vacuum entity tests."""
 import pytest
 from homeassistant.components.vacuum import DOMAIN as VACUUM_DOMAIN
+from homeassistant.components.vacuum import VacuumEntityFeature
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -31,6 +32,7 @@ async def test_state_and_attributes(hass: HomeAssistant, cloud) -> None:
     await _setup(hass)
     state = hass.states.get(_entity_id(hass, VACUUM_DOMAIN, "vacuum"))
     assert state.state == "docked"
+    assert not (state.attributes["supported_features"] & VacuumEntityFeature.CLEAN_SPOT)
     assert state.attributes["fan_speed"] == "standard"
     assert state.attributes["fan_speed_list"] == ["quiet", "standard", "strong"]
 
@@ -42,7 +44,6 @@ async def test_state_and_attributes(hass: HomeAssistant, cloud) -> None:
         ("pause", {}, {"cleaningMode": 4}),
         ("stop", {}, {"cleaningMode": 4}),
         ("return_to_base", {}, {"cleaningMode": 3}),
-        ("clean_spot", {}, {"cleaningMode": 1}),
         ("set_fan_speed", {"fan_speed": "quiet"}, {"suctionStrength": 0}),
         ("set_fan_speed", {"fan_speed": "strong"}, {"suctionStrength": 2}),
         ("locate", {}, {"findRobot": 1}),

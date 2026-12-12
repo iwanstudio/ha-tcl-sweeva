@@ -1,4 +1,5 @@
 """Sensor and binary sensor tests."""
+import pytest
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from homeassistant.core import HomeAssistant
@@ -68,6 +69,21 @@ async def test_consumable_percent_clamped(hass: HomeAssistant, cloud) -> None:
     await hass.async_block_till_done()
     assert _state(hass, "filter_left").attributes["percent"] == 0
     assert _state(hass, "side_brush_left").attributes["percent"] == 100
+
+
+@pytest.mark.parametrize(("mode", "expected"), [(1, "spot"), (2, "edge")])
+async def test_last_clean_reports_observed_unwritable_modes(
+    hass: HomeAssistant, cloud, mode: int, expected: str
+) -> None:
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data.coordinators["TESTDEVICE01"]
+    last_clean = coordinator.history.last
+    assert last_clean is not None
+    last_clean["mode"] = mode
+    coordinator.async_set_updated_data(coordinator.data)
+    await hass.async_block_till_done()
+    assert _state(hass, "last_clean_mode").state == expected
+    cloud.async_set.assert_not_awaited()
 
 
 async def test_last_clean_unknown_without_history(hass: HomeAssistant, cloud) -> None:
