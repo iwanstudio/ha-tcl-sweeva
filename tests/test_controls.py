@@ -83,6 +83,24 @@ async def test_unverified_mode_does_not_send_command(
     cloud.async_set.assert_not_awaited()
 
 
+@pytest.mark.parametrize(("domain", "service", "data", "mode"), [
+    ("vacuum", "clean_spot", {}, 1),
+    (SELECT_DOMAIN, "select_option", {"option": "spot"}, 1),
+    (SELECT_DOMAIN, "select_option", {"option": "edge"}, 2),
+])
+async def test_verified_sweeva_special_cleaning(
+    hass: HomeAssistant, cloud, domain, service, data, mode
+) -> None:
+    cloud.async_get_robots.return_value[0].product_key = "iDMsV9cJBW6dZvZ7"
+    await _setup(hass)
+    key = "vacuum" if domain == "vacuum" else "cleaning_mode"
+    entity_id = _entity_id(hass, domain, key)
+    await hass.services.async_call(
+        domain, service, {"entity_id": entity_id, **data}, blocking=True
+    )
+    cloud.async_set.assert_awaited_once_with("TESTDEVICE01", {"cleaningMode": mode})
+
+
 async def test_button_light_switch(hass: HomeAssistant, cloud) -> None:
     await _setup(hass)
     entity_id = _entity_id(hass, SWITCH_DOMAIN, "button_light")

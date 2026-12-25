@@ -50,7 +50,9 @@
       "cleaning_mode": {
         "name": "Cleaning mode",
         "state": {
-          "auto": "Auto"
+          "auto": "Auto",
+          "spot": "Spot",
+          "edge": "Edge"
         }
       }
     },

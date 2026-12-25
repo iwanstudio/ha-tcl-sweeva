@@ -12,6 +12,7 @@ from .coordinator import SweevaCoordinator
 from .entity import SweevaEntity
 
 SUCTION_OPTIONS = ["quiet", "standard", "strong"]
+MODE_VALUES = {"auto": CleaningMode.AUTO, "spot": CleaningMode.SPOT, "edge": CleaningMode.EDGE}
 
 
 async def async_setup_entry(
@@ -49,20 +50,20 @@ class SuctionSelect(SweevaEntity, SelectEntity):
 
 
 class CleaningModeSelect(SweevaEntity, SelectEntity):
-    """Start automatic cleaning via the existing mode entity."""
+    """Start cleaning in a supported mode."""
 
     _attr_translation_key = "cleaning_mode"
-    _attr_options = ["auto"]
 
     def __init__(self, coordinator: SweevaCoordinator) -> None:
         super().__init__(coordinator, "cleaning_mode")
+        self._attr_options = list(MODE_VALUES) if coordinator.robot.supports_special_cleaning else ["auto"]
 
     @property
     def current_option(self) -> str | None:
         mode = self.coordinator.data.state.cleaning_mode
-        return "auto" if mode == CleaningMode.AUTO else None
+        return next((option for option in self.options if MODE_VALUES[option] == mode), None)
 
     async def async_select_option(self, option: str) -> None:
-        if option != "auto":
+        if option not in self.options:
             raise ServiceValidationError(f"Unsupported cleaning mode: {option!r}")
-        await self.coordinator.async_command({"cleaningMode": int(CleaningMode.AUTO)})
+        await self.coordinator.async_command({"cleaningMode": int(MODE_VALUES[option])})

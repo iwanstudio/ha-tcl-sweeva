@@ -6,7 +6,7 @@ Unofficial Home Assistant integration for the **TCL Sweeva** robot vacuum, using
 
 - Vacuum entity: start, pause, stop, return to dock, locate, fan speed (quiet / standard / strong).
 - Battery, charging and problem status.
-- Cleaning mode (auto only) and suction selectors, button light switch.
+- Cleaning mode and suction selectors, button light switch.
 - Last cleaning details, cleaning counters and totals from the cloud run log.
 - Consumable tracking (main brush, side brush, filter) with reset buttons.
 - Error and warning descriptions from the TCL error dictionary.
@@ -17,9 +17,16 @@ Unofficial Home Assistant integration for the **TCL Sweeva** robot vacuum, using
 
 Tested only on the **Sweeva 2000 (RV2014B)**. Other Sweeva models that appear as robot vacuums in the TCL Home app may work, but this is unverified.
 
+Spot and edge commands were tested from Home Assistant on the Sweeva 2000 (RV2014B) with firmware `V8-R82CT08-WFMV025.3.0.5`. The integration enables these commands only for the verified product and firmware combination.
+
 ## Installation
 
-### HACS (custom repository)
+### HACS
+
+1. Open HACS and search for **TCL Sweeva**.
+2. Select the integration, download it, and restart Home Assistant.
+
+### HACS (custom repository fallback)
 
 1. In HACS open the three-dot menu, then **Custom repositories**.
 2. Add `https://github.com/iwanstudio/ha-tcl-sweeva` with category **Integration**.
@@ -41,9 +48,9 @@ The update interval can be changed in the integration options (default 30 s, min
 
 | Platform | Entity | Notes |
 | --- | --- | --- |
-| vacuum | The device itself (named after the robot) | Start, pause, stop, return to dock, locate, fan speed |
+| vacuum | The device itself (named after the robot) | Start, pause, stop, return to dock, locate, fan speed, and spot cleaning on verified firmware |
 | select | Suction | Quiet / Standard / Strong |
-| select | Cleaning mode | Auto only |
+| select | Cleaning mode | Auto, with Spot and Edge on verified firmware |
 | switch | Button light | |
 | button | Locate | Makes the robot announce itself |
 | button | Reset main brush / side brush / filter | Config category |
@@ -63,7 +70,6 @@ The robot does not report wear. The integration assumes rated lifetimes of **300
 ## Known limitations
 
 - Cloud polling (30 s by default); the integration does not work without internet access or when the TCL cloud is down.
-- Starting spot or edge cleaning from Home Assistant is not supported. The last-clean sensor can still report those modes when observed.
 - The meaning of the wheel odometer values is unknown.
 - No map support.
 

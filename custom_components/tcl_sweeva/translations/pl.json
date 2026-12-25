@@ -50,7 +50,9 @@
       "cleaning_mode": {
         "name": "Tryb sprzątania",
         "state": {
-          "auto": "Automatyczny"
+          "auto": "Automatyczny",
+          "spot": "Punktowy",
+          "edge": "Przy krawędziach"
         }
       }
     },

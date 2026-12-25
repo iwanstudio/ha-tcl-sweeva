@@ -33,6 +33,14 @@ class RobotInfo:
     firmware: str | None
     online: bool
 
+    @property
+    def supports_special_cleaning(self) -> bool:
+        """Whether Spot and Edge are supported on this verified Sweeva 2000."""
+        return (
+            self.product_key == "iDMsV9cJBW6dZvZ7"
+            and self.firmware == "V8-R82CT08-WFMV025.3.0.5"
+        )
+
     @classmethod
     def from_thing(cls, d: dict) -> RobotInfo:
         device_id = _get(d, "deviceId", "device_id", default="")

@@ -54,6 +54,8 @@ class SweevaVacuum(SweevaEntity, StateVacuumEntity):
 
     def __init__(self, coordinator: SweevaCoordinator) -> None:
         super().__init__(coordinator, "vacuum")
+        if coordinator.robot.supports_special_cleaning:
+            self._attr_supported_features |= VacuumEntityFeature.CLEAN_SPOT
 
     @property
     def activity(self) -> VacuumActivity | None:
@@ -77,6 +79,11 @@ class SweevaVacuum(SweevaEntity, StateVacuumEntity):
 
     async def async_return_to_base(self, **kwargs) -> None:
         await self.coordinator.async_command({"cleaningMode": int(CleaningMode.DOCK)})
+
+    async def async_clean_spot(self, **kwargs) -> None:
+        if not self.coordinator.robot.supports_special_cleaning:
+            raise ServiceValidationError("Spot cleaning is not supported on this robot")
+        await self.coordinator.async_command({"cleaningMode": int(CleaningMode.SPOT)})
 
     async def async_set_fan_speed(self, fan_speed: str, **kwargs) -> None:
         if fan_speed not in FAN_SPEEDS:
